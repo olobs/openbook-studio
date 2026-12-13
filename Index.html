@@ -1,1 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+<title>OpenBook Studio</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f5f6fa;
+    color: #202638;
+}
+
+header {
+    background: #17233d;
+    color: white;
+    padding: 22px;
+}
+
+header h1 {
+    font-size: 25px;
+}
+
+header p {
+    color: #cbd5e1;
+    margin-top: 6px;
+}
+
+.container {
+    max-width: 1000px;
+    margin: 25px auto;
+    padding: 15px;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 25px;
+}
+
+.stat {
+    background: white;
+    padding: 18px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+}
+
+.stat h2 {
+    color: #3157a4;
+    font-size: 25px;
+}
+
+.stat p {
+    font-size: 13px;
+    color: #64748b;
+    margin-top: 5px;
+}
+
+.panel {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    border: 1px solid #e2e8f0;
+}
+
+.panel h2 {
+    margin-bottom: 15px;
+}
+
+input, textarea, select {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    margin-bottom: 12px;
+    font-size: 15px;
+}
+
+textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+button {
+    background: #3157a4;
+    color: white;
+    border: none;
+    padding: 12px 17px;
+    border-radius: 7px;
+    cursor: pointer;
+    margin: 3px;
+}
+
+button:hover {
+    background: #203e80;
+}
+
+.delete {
+    background: #dc3545;
+}
+
+.book {
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    margin-bottom: 12px;
+}
+
+.book h3 {
+    margin-bottom: 7px;
+}
+
+.book p {
+    color: #64748b;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+.editor {
+    min-height: 300px;
+}
+
+#writing {
+    min-height: 300px;
+    line-height: 1.7;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+@media(max-width:600px) {
+    .stats {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>📚 OpenBook Studio</h1>
+    <p>Your personal book writing and publishing workspace.</p>
+</header>
+
+<div class="container">
+
+    <div class="stats">
+
+        <div class="stat">
+            <h2 id="totalBooks">0</h2>
+            <p>Total Books</p>
+        </div>
+
+        <div class="stat">
+            <h2 id="totalChapters">0</h2>
+            <p>Total Chapters</p>
+        </div>
+
+        <div class="stat">
+            <h2 id="totalWords">0</h2>
+            <p>Words Written</p>
+        </div>
+
+    </div>
+
+    <div class="panel">
+
+        <h2>Create a New Book</h2>
+
+        <input id="title" placeholder="Book title">
+
+        <input id="subtitle" placeholder="Book subtitle">
+
+        <input id="author" placeholder="Author name">
+
+        <button onclick="addBook()">Create Book</button>
+
+    </div>
+
+    <div class="panel">
+
+        <h2>My Bookshelf</h2>
+
+        <div id="books">
+            <p>Your books will appear here.</p>
+        </div>
+
+    </div>
+
+    <div class="panel" id="workspace" hidden>
+
+        <h2 id="currentBook">Writing Workspace</h2>
+
+        <input id="chapterTitle" placeholder="Chapter title">
+
+        <textarea id="writing"
+        placeholder="Start writing your chapter here..."></textarea>
+
+        <button onclick="saveChapter()">Save Chapter</button>
+
+        <button onclick="exportChapter()">Export Chapter</button>
+
+        <button class="delete" onclick="closeWorkspace()">Close</button>
+
+        <h3 style="margin-top:20px">Saved Chapters</h3>
+
+        <div id="chapters"></div>
+
+    </div>
+
+</div>
+
+<footer>
+    OpenBook Studio | Open-source book development toolkit
+</footer>
+
+<script>
+
+let books = JSON.parse(
+    localStorage.getItem("openbook_books") || "[]"
+);
+
+let activeBook = null;
+
+function saveData() {
+    localStorage.setItem(
+        "openbook_books",
+        JSON.stringify(books)
+    );
+
+    updateDashboard();
+}
+
+function updateDashboard() {
+
+    document.getElementById("totalBooks").textContent =
+        books.length;
+
+    let chapters = books.reduce(
+        (sum, book) => sum + book.chapters.length, 0
+    );
+
+    let words = 0;
+
+    books.forEach(book => {
+        book.chapters.forEach(chapter => {
+            words += chapter.content.trim()
+                .split(/\s+/)
+                .filter(Boolean).length;
+        });
+    });
+
+    document.getElementById("totalChapters").textContent =
+        chapters;
+
+    document.getElementById("totalWords").textContent =
+        words;
+
+    renderBooks();
+}
+
+function addBook() {
+
+    let title = document.getElementById("title").value.trim();
+
+    let subtitle = document.getElementById("subtitle").value.trim();
+
+    let author = document.getElementById("author").value.trim();
+
+    if (!title) {
+        alert("Please enter a book title.");
+        return;
+    }
+
+    books.push({
+        id: Date.now(),
+        title,
+        subtitle,
+        author,
+        chapters: []
+    });
+
+    document.getElementById("title").value = "";
+    document.getElementById("subtitle").value = "";
+    document.getElementById("author").value = "";
+
+    saveData();
+
+    alert("Your book has been created!");
+}
+
+function renderBooks() {
+
+    let container = document.getElementById("books");
+
+    if (books.length === 0) {
+        container.innerHTML = "<p>No books created yet.</p>";
+        return;
+    }
+
+    container.innerHTML = "";
+
+    books.forEach(book => {
+
+        let div = document.createElement("div");
+
+        div.className = "book";
+
+        let heading = document.createElement("h3");
+        heading.textContent = book.title;
+
+        let description = document.createElement("p");
+        description.textContent =
+            (book.subtitle || "No subtitle") +
+            " | " + book.chapters.length + " chapters";
+
+        let open = document.createElement("button");
+        open.textContent = "Open Book";
+        open.onclick = () => openWorkspace(book.id);
+
+        let remove = document.createElement("button");
+        remove.textContent = "Delete";
+        remove.className = "delete";
+        remove.onclick = () => deleteBook(book.id);
+
+        div.append(heading, description, open, remove);
+
+        container.appendChild(div);
+
+    });
+}
+
+function deleteBook(id) {
+
+    if (!confirm("Delete this book and its chapters?")) return;
+
+    books = books.filter(book => book.id !== id);
+
+    saveData();
+}
+
+function openWorkspace(id) {
+
+    activeBook = books.find(book => book.id === id);
+
+    document.getElementById("workspace").hidden = false;
+
+    document.getElementById("currentBook").textContent =
+        activeBook.title;
+
+    renderChapters();
+
+    window.scrollTo({
+        top: document.getElementById("workspace").offsetTop,
+        behavior: "smooth"
+    });
+}
+
+function closeWorkspace() {
+
+    activeBook = null;
+
+    document.getElementById("workspace").hidden = true;
+
+}
+
+function saveChapter() {
+
+    if (!activeBook) return;
+
+    let title = document.getElementById("chapterTitle")
+        .value.trim();
+
+    let content = document.getElementById("writing").value;
+
+    if (!title || !content.trim()) {
+        alert("Enter a chapter title and some content.");
+        return;
+    }
+
+    activeBook.chapters.push({
+        title,
+        content
+    });
+
+    document.getElementById("chapterTitle").value = "";
+    document.getElementById("writing").value = "";
+
+    saveData();
+
+    renderChapters();
+
+    alert("Chapter saved successfully!");
+
+}
+
+function renderChapters() {
+
+    let container = document.getElementById("chapters");
+
+    container.innerHTML = "";
+
+    activeBook.chapters.forEach((chapter, index) => {
+
+        let div = document.createElement("div");
+        div.className = "book";
+
+        let heading = document.createElement("h3");
+        heading.textContent = chapter.title;
+
+        let edit = document.createElement("button");
+        edit.textContent = "Edit";
+        edit.onclick = () => {
+
+            document.getElementById("chapterTitle").value =
+                chapter.title;
+
+            document.getElementById("writing").value =
+                chapter.content;
+
+            activeBook.chapters.splice(index, 1);
+
+            saveData();
+
+            renderChapters();
+        };
+
+        div.append(heading, edit);
+
+        container.appendChild(div);
+
+    });
+
+}
+
+function exportChapter() {
+
+    let title = document.getElementById("chapterTitle")
+        .value.trim();
+
+    let content = document.getElementById("writing").value;
+
+    if (!title || !content.trim()) {
+        alert("Enter a chapter title and content first.");
+        return;
+    }
+
+    let file = new Blob(
+        [title + "\n\n" + content],
+        {type: "text/plain"}
+    );
+
+    let link = document.createElement("a");
+
+    link.href = URL.createObjectURL(file);
+
+    link.download = title.replace(/[^a-z0-9]/gi, "_") + ".txt";
+
+    link.click();
+
+    URL.revokeObjectURL(link.href);
+
+}
+
+updateDashboard();
+
+</script>
+
+</body>
+</html>
